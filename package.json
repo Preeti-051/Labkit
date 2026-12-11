@@ -11,7 +11,8 @@
   "dependencies": {
     "next": "15.5.7",
     "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react-dom": "19.1.1",
+    "better-sqlite3": "^12.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",
@@ -19,6 +20,7 @@
     "@types/react-dom": "^19.1.7",
     "eslint": "^9.28.0",
     "eslint-config-next": "15.5.7",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "@types/better-sqlite3": "^7.6.13"
   }
 }
