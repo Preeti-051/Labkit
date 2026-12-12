@@ -47,12 +47,6 @@ function prettyDate(value: string) {
   return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" })
     .format(new Date(`${value}T00:00:00`));
 }
-function categoryMark(category: string) {
-  if (category === "Boards") return "▦";
-  if (category === "Sensors") return "⌁";
-  if (category === "Instruments") return "◉";
-  return "⌘";
-}
 function categoryDescription(category: string) {
   if (category === "Boards") return "Programmable boards and development platforms.";
   if (category === "Sensors") return "Small components that help experiments sense the world.";
@@ -61,6 +55,91 @@ function categoryDescription(category: string) {
 }
 function statusClass(status: RequestStatus) {
   return status.toLowerCase();
+}
+
+function equipmentVisual(item: Item) {
+  const name = item.name.toLowerCase();
+  const variant = name.includes("multimeter")
+    ? "meter"
+    : name.includes("ultrasonic")
+      ? "ultrasonic"
+      : name.includes("arduino") || name.includes("raspberry") || name.includes("pico")
+        ? "board"
+        : name.includes("servo")
+          ? "servo"
+          : name.includes("motor")
+            ? "motor"
+            : name.includes("breadboard")
+              ? "breadboard"
+              : name.includes("jumper") || name.includes("wire")
+                ? "wires"
+                : "sensor";
+
+  return (
+    <div className={`device-render device-${variant}`} aria-hidden="true">
+      {variant === "meter" && (
+        <div className="meter-shell">
+          <div className="meter-screen"><span>08.88</span><i>V DC</i></div>
+          <div className="meter-dial"><i /></div>
+          <div className="meter-ports"><i /><i /><i /></div>
+        </div>
+      )}
+      {variant === "board" && (
+        <div className="board-shell">
+          <div className="board-usb" />
+          <div className="board-chip"><i /><i /><i /><i /></div>
+          <div className="board-label">LK / MCU</div>
+          <div className="board-pins">{Array.from({ length: 10 }, (_, index) => <i key={index} />)}</div>
+          <div className="board-pins bottom">{Array.from({ length: 10 }, (_, index) => <i key={index} />)}</div>
+        </div>
+      )}
+      {variant === "ultrasonic" && (
+        <div className="ultrasonic-shell">
+          <div className="sensor-eye"><i /></div>
+          <div className="sensor-eye"><i /></div>
+          <div className="sensor-board-chip" />
+          <div className="sensor-pins"><i /><i /><i /><i /></div>
+        </div>
+      )}
+      {variant === "servo" && (
+        <div className="servo-shell">
+          <div className="servo-top"><i /><b /></div>
+          <div className="servo-body"><i /><i /></div>
+          <div className="servo-arm"><i /></div>
+          <div className="servo-leads"><i /><i /><i /></div>
+        </div>
+      )}
+      {variant === "motor" && (
+        <div className="motor-shell">
+          <div className="motor-can"><i /><i /><i /></div>
+          <div className="motor-shaft" />
+          <div className="motor-base" />
+        </div>
+      )}
+      {variant === "breadboard" && (
+        <div className="breadboard-shell">
+          <div className="breadboard-rails"><i /><i /></div>
+          <div className="breadboard-holes">{Array.from({ length: 48 }, (_, index) => <i key={index} />)}</div>
+          <div className="breadboard-center" />
+        </div>
+      )}
+      {variant === "wires" && (
+        <div className="wires-shell">
+          <i className="wire wire-one" /><i className="wire wire-two" />
+          <i className="wire wire-three" /><i className="wire wire-four" />
+          <span className="wire-terminal terminal-one" /><span className="wire-terminal terminal-two" />
+          <span className="wire-terminal terminal-three" /><span className="wire-terminal terminal-four" />
+        </div>
+      )}
+      {variant === "sensor" && (
+        <div className="generic-sensor-shell">
+          <div className="generic-sensor-eye"><i /></div>
+          <div className="generic-sensor-chip" />
+          <div className="generic-sensor-pins"><i /><i /><i /><i /></div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function Home() {
@@ -91,7 +170,7 @@ export default function Home() {
   const heroFeaturedIndex = Math.max(0, items.findIndex((item) => item.id === heroSelectedId));
   const heroFeatured = items[heroFeaturedIndex] ?? items[0];
   const heroVisibleItems = items.length
-    ? [-2, -1, 0, 1, 2].map((offset) => {
+    ? [-1, 0, 1].map((offset) => {
         const index = (heroFeaturedIndex + offset + items.length) % items.length;
         return { item: items[index], index, offset };
       })
@@ -158,8 +237,8 @@ export default function Home() {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
         const bounds = heroElement.getBoundingClientRect();
-        const span = Math.max(1, window.innerHeight + bounds.height);
-        const progress = Math.min(1, Math.max(0, (window.innerHeight - bounds.top) / span));
+        const span = Math.max(1, heroElement.offsetHeight * 0.62);
+        const progress = Math.min(1, Math.max(0, -bounds.top / span));
         heroElement.style.setProperty("--scene-progress", progress.toFixed(3));
       });
     };
@@ -190,6 +269,40 @@ export default function Home() {
       heroElement.removeEventListener("pointerleave", resetPointerScene);
     };
   }, [tab]);
+
+
+  useEffect(() => {
+    const targets = Array.from(document.querySelectorAll<HTMLElement>(
+      ".metrics-strip, .section-heading, .catalogue-tools, .category-row, .equipment-card, .request-aside, .request-form, .lookup-panel, .request-row, .desk-overview, .desk-heading, .desk-row, .desk-footnote",
+    ));
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      targets.forEach((target) => target.classList.add("is-visible"));
+      return;
+    }
+
+    document.documentElement.classList.add("motion-ready");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+    );
+    targets.forEach((target, index) => {
+      target.classList.add("reveal-on-scroll");
+      if (target.classList.contains("equipment-card")) {
+        target.style.setProperty("--reveal-delay", `${Math.min(index, 5) * 65}ms`);
+      }
+      observer.observe(target);
+    });
+
+    return () => observer.disconnect();
+  }, [tab, filteredItems.length, search, category, availableOnly, lookedUp, myRequests.length, deskRequests.length, deskLoading]);
 
   useEffect(() => {
     if (tab !== "Lab Desk") return;
@@ -401,8 +514,8 @@ export default function Home() {
             <span><i /> LIVE INVENTORY / FIELD OBJECTS</span>
             <span>01—{String(items.length || 12).padStart(2, "0")}</span>
           </div>
-          <div className="scene-orbit scene-orbit-one" />
-          <div className="scene-orbit scene-orbit-two" />
+          <div className="scene-aura" aria-hidden="true" />
+          <div className="scene-grid-floor" aria-hidden="true" />
           <div className="scene-cross scene-cross-one">+</div>
           <div className="scene-cross scene-cross-two">+</div>
           <div className="shelf-stage">
@@ -415,9 +528,9 @@ export default function Home() {
                 className={offset === 0 ? "shelf-specimen active" : "shelf-specimen"}
                 style={{
                   "--slot-offset": offset,
-                  "--slot-depth": `${Math.abs(offset) * -48}px`,
-                  "--slot-scale": 1 - Math.abs(offset) * 0.12,
-                  "--slot-opacity": 1 - Math.abs(offset) * 0.13,
+                  "--slot-depth": offset === 0 ? "58px" : "-24px",
+                  "--slot-scale": offset === 0 ? 1 : 0.84,
+                  "--slot-opacity": offset === 0 ? 1 : 0.78,
                 } as React.CSSProperties}
                 onClick={() => setHeroSelectedId(item.id)}
                 aria-pressed={offset === 0}
@@ -425,10 +538,8 @@ export default function Home() {
               >
                 <span className="specimen-index">LK / {String(index + 1).padStart(2, "0")}</span>
                 <span className={`specimen-art illustration-${item.category.toLowerCase()}`}>
-                  <i className="specimen-orbit specimen-orbit-a" />
-                  <i className="specimen-orbit specimen-orbit-b" />
-                  <b>{categoryMark(item.category)}</b>
-                  <em>LABKIT</em>
+                  {equipmentVisual(item)}
+                  <em>LABKIT / {item.id}</em>
                 </span>
                 <span className="specimen-meta">
                   <strong>{item.name}</strong>
@@ -541,10 +652,9 @@ export default function Home() {
                     <span className="item-id">{item.id}</span>
                   </div>
                   <div className={`item-illustration illustration-${item.category.toLowerCase()}`} aria-hidden="true">
-                    <span>{categoryMark(item.category)}</span>
-                    <i className="illustration-ring ring-one" />
-                    <i className="illustration-ring ring-two" />
-                    <b className="illustration-cross">+</b>
+                    <span className="visual-index">FIG / {String(index + 1).padStart(2, "0")}</span>
+                    {equipmentVisual(item)}
+                    <span className="visual-caption">LABKIT · INSTRUMENT INDEX</span>
                   </div>
                   <div className="item-copy">
                     <h3>{item.name}</h3>
