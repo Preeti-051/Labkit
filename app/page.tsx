@@ -491,13 +491,13 @@ export default function Home() {
         <div className="hero-copy">
           <div className="eyebrow"><span className="eyebrow-line" /> STUDENT LABORATORY / EQUIPMENT LENDING</div>
           <h1>
-            {tab === "Equipment" && <>Make room for<br /><em>what if.</em></>}
+            {tab === "Equipment" && <>Curiosity looks<br /><em>good on you.</em></>}
             {tab === "Request" && <>Your next idea<br /><em>starts here.</em></>}
             {tab === "My Requests" && <>Everything you<br /><em>have in motion.</em></>}
             {tab === "Lab Desk" && <>Keep the lab<br /><em>moving.</em></>}
           </h1>
           <p>
-            {tab === "Equipment" && "A considered collection of tools, components and instruments for curious minds."}
+            {tab === "Equipment" && "A brighter little universe of lab tools, clever components and instruments ready for your next experiment."}
             {tab === "Request" && "Choose what you need. We’ll keep track of the details from here."}
             {tab === "My Requests" && "A clear view of your equipment requests, active loans and returns."}
             {tab === "Lab Desk" && "Review requests, protect shared stock and keep every hand-off organised."}
@@ -509,64 +509,63 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="hero-art" aria-label="Interactive three-dimensional equipment shelf">
-          <div className="scene-hud">
-            <span><i /> LIVE INVENTORY / FIELD OBJECTS</span>
-            <span>01—{String(items.length || 12).padStart(2, "0")}</span>
+        <div className="hero-art" aria-label="Featured laboratory instrument">
+          <div className="hero-scene-glow hero-scene-glow-a" />
+          <div className="hero-scene-glow hero-scene-glow-b" />
+          <div className="hero-orbit hero-orbit-a" />
+          <div className="hero-orbit hero-orbit-b" />
+          <div className="hero-orbit hero-orbit-c" />
+          <div className="hero-scene-topline">
+            <span><i /> LIVE COLLECTION</span>
+            <b>OBJECT / {String(heroFeaturedIndex + 1).padStart(2, "0")}</b>
           </div>
-          <div className="scene-aura" aria-hidden="true" />
-          <div className="scene-grid-floor" aria-hidden="true" />
-          <div className="scene-cross scene-cross-one">+</div>
-          <div className="scene-cross scene-cross-two">+</div>
-          <div className="shelf-stage">
-            <div className="shelf-platform" />
-            <div className="shelf-platform-edge" />
-            {heroVisibleItems.map(({ item, index, offset }) => (
-              <button
-                type="button"
-                key={item.id}
-                className={offset === 0 ? "shelf-specimen active" : "shelf-specimen"}
-                style={{
-                  "--slot-offset": offset,
-                  "--slot-depth": offset === 0 ? "58px" : "-24px",
-                  "--slot-scale": offset === 0 ? 1 : 0.84,
-                  "--slot-opacity": offset === 0 ? 1 : 0.78,
-                } as React.CSSProperties}
-                onClick={() => setHeroSelectedId(item.id)}
-                aria-pressed={offset === 0}
-                aria-label={`Feature ${item.name}`}
-              >
-                <span className="specimen-index">LK / {String(index + 1).padStart(2, "0")}</span>
-                <span className={`specimen-art illustration-${item.category.toLowerCase()}`}>
-                  {equipmentVisual(item)}
-                  <em>LABKIT / {item.id}</em>
-                </span>
-                <span className="specimen-meta">
-                  <strong>{item.name}</strong>
-                  <small>{item.category.toUpperCase()} / {item.available_units.toString().padStart(2, "0")} READY</small>
-                </span>
-                <span className="specimen-side-label">INSTRUMENT INDEX</span>
-              </button>
-            ))}
+          <div className="hero-stage">
+            <div className="hero-stage-ring" />
+            <div className="hero-stage-shadow" />
+            <div className="hero-product-card" key={heroFeatured?.id ?? "empty"}>
+              <div className="hero-product-top">
+                <span>LABKIT / FIELD OBJECT</span>
+                <b><i /> {heroFeatured && heroFeatured.available_units > 0 ? "READY TO BORROW" : "IN THE COLLECTION"}</b>
+              </div>
+              <div className={`hero-product-render illustration-${heroFeatured?.category.toLowerCase() ?? "boards"}`}>
+                {heroFeatured ? equipmentVisual(heroFeatured) : <span className="hero-loading-mark">LK</span>}
+              </div>
+              <div className="hero-product-bottom">
+                <div>
+                  <small>FEATURED INSTRUMENT</small>
+                  <strong>{heroFeatured?.name ?? "Explore the collection"}</strong>
+                </div>
+                <span className="hero-product-index">{String(heroFeaturedIndex + 1).padStart(2, "0")}</span>
+              </div>
+            </div>
           </div>
-          <div className="scene-caption">
-            <div>
+          <div className="hero-float-tag hero-float-tag-one"><span>01</span> PRECISION TOOLS</div>
+          <div className="hero-float-tag hero-float-tag-two"><span>✳</span> SHARED INVENTORY</div>
+          <div className="hero-scene-footer">
+            <div className="hero-scene-caption">
               <span>SELECTED OBJECT / {heroFeatured ? heroFeatured.id : "—"}</span>
               <strong>{heroFeatured?.name ?? "Explore the collection"}</strong>
+              <small>{heroFeatured ? `${heroFeatured.available_units} OF ${heroFeatured.total_units} UNITS AVAILABLE` : "LOADING LIVE INVENTORY"}</small>
             </div>
-            <div className="scene-controls">
+            <div className="hero-scene-controls">
               <button type="button" aria-label="Previous equipment" onClick={() => {
                 if (items.length) setHeroSelectedId(items[(heroFeaturedIndex - 1 + items.length) % items.length].id);
               }}>←</button>
               <button type="button" aria-label="Next equipment" onClick={() => {
                 if (items.length) setHeroSelectedId(items[(heroFeaturedIndex + 1) % items.length].id);
               }}>→</button>
-              <button type="button" className="scene-request" disabled={!heroFeatured || heroFeatured.available_units <= 0} onClick={() => heroFeatured && goToRequest(heroFeatured.id)}>REQUEST ↗</button>
+              <button type="button" className="hero-scene-request" disabled={!heroFeatured || heroFeatured.available_units <= 0} onClick={() => heroFeatured && goToRequest(heroFeatured.id)}>REQUEST THIS ↗</button>
             </div>
           </div>
-          <span className="scene-vertical-note">ROTATE / SELECT / BORROW</span>
         </div>
       </section>
+
+      <div className="motion-ribbon" aria-label="LabKit: discover, borrow, make">
+        <div className="ribbon-track">
+          <span>DISCOVER SOMETHING NEW</span><b>✳</b><span>BORROW WITH PURPOSE</span><b>✳</b><span>MAKE A LITTLE MAGIC</span><b>✳</b>
+          <span>DISCOVER SOMETHING NEW</span><b>✳</b><span>BORROW WITH PURPOSE</span><b>✳</b><span>MAKE A LITTLE MAGIC</span><b>✳</b>
+        </div>
+      </div>
 
       <section className="metrics-strip" aria-label="Catalogue summary">
         <div className="metric">
@@ -646,10 +645,10 @@ export default function Home() {
           ) : filteredItems.length ? (
             <div className="catalogue-grid">
               {filteredItems.map((item, index) => (
-                <article className="equipment-card" style={{ "--card-index": index } as React.CSSProperties} key={item.id}>
+                <article className={index === 0 ? "equipment-card equipment-card-featured" : "equipment-card"} style={{ "--card-index": index } as React.CSSProperties} key={item.id}>
                   <div className="card-topline">
                     <span className="item-category">{item.category}</span>
-                    <span className="item-id">{item.id}</span>
+                    <span className="item-id">{index === 0 ? "EDITOR'S PICK" : item.id}</span>
                   </div>
                   <div className={`item-illustration illustration-${item.category.toLowerCase()}`} aria-hidden="true">
                     <span className="visual-index">FIG / {String(index + 1).padStart(2, "0")}</span>
