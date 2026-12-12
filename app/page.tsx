@@ -1,22 +1,640 @@
 "use client";
-import {useEffect,useState} from "react";
-type Item={id:string;name:string;category:string;total_units:number;available_units:number};
-type Req={id:string;student_name:string;roll_number:string;equipment_id:string;quantity:number;borrow_date:string;return_date:string;status:string;fine?:number;final_fine?:number};
-const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n);
-export default function Home(){
- const [tab,S]=useState("Equipment"),[items,I]=useState<Item[]>([]),[requests,R]=useState<Req[]>([]),[roll,L]=useState(""),[today,T]=useState(new Date().toISOString().slice(0,10)),[search,Q]=useState(""),[category,C]=useState("All"),[notice,N]=useState(""),[loading,B]=useState(true),[name,A]=useState(""),[studentRoll,SR]=useState(""),[item,SI]=useState(""),[qty,SQ]=useState(1),[borrow,SB]=useState(today),[due,SD]=useState(today),[filter,F]=useState("All");
- async function load(){B(true);try{const [a,b]=await Promise.all([fetch("/api/equipment"),fetch("/api/lab-desk/requests")]);if(!a.ok||!b.ok)throw Error("Could not load app data");I(await a.json());const d=await b.json();R(d.requests);T(d.today)}catch(e){N(e instanceof Error?e.message:"Network error")}finally{B(false)}}
- useEffect(()=>{load()},[]);
- const chosen=items.find(x=>x.id===item);
- const visible=items.filter(x=>(x.name.toLowerCase().includes(search.toLowerCase())||x.id.toLowerCase().includes(search.toLowerCase()))&&(category==="All"||x.category===category));
- const mine=requests.filter(r=>!roll||r.roll_number.toLowerCase()===roll.toLowerCase());
- async function act(url:string,method="POST",body?:unknown){try{const res=await fetch(url,{method,headers:{"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const d=await res.json();if(!res.ok)throw Error(d.error||"Action failed");N(d.message||"Saved successfully.");await load()}catch(e){N(e instanceof Error?e.message:"Request failed")}}
- async function submit(e:React.FormEvent){e.preventDefault();if(!name.trim()||!studentRoll.trim()||!item)return N("Complete all fields.");if(borrow<today)return N("Borrow date cannot be in the past.");const days=(Date.parse(due+"T00:00:00Z")-Date.parse(borrow+"T00:00:00Z"))/86400000;if(days<0||days>7)return N("Return date must be within 7 days.");await act("/api/requests","POST",{studentName:name,rollNumber:studentRoll,equipmentId:item,quantity:qty,borrowDate:borrow,returnDate:due});L(studentRoll);S("My Requests");A("");SR("");SI("")}
- const active=requests.filter(r=>r.status==="Pending"||r.status==="Approved"),overdue=requests.filter(r=>r.status==="Approved"&&r.return_date<today);
- return <main className="wrap"><header><a className="logo" onClick={()=>S("Equipment")}><b>LK／</b><span>LABKIT<small>THE INSTRUMENT INDEX</small></span></a><nav>{["Equipment","Request","My Requests","Lab Desk"].map(t=><button className={tab===t?"active":""} onClick={()=>S(t)} key={t}>{t}</button>)}</nav><span className="mono">● SYSTEM / 01</span></header><section className="hero"><div><small className="mono">STUDENT LABORATORY　／　EQUIPMENT LENDING SYSTEM</small><h1>{tab==="Equipment"?"Tools for curious minds.":tab==="Request"?"Make a request.":tab==="My Requests"?"Your lending record.":"The lab desk."}</h1><p>Browse the catalogue, borrow equipment and keep every experiment moving.</p></div><div className="stamp">INDEX<strong>LK—026</strong><small>EDITION 01</small></div></section><div className="bar"><b>0{["Equipment","Request","My Requests","Lab Desk"].indexOf(tab)+1}　／　{tab.toUpperCase()}</b><span className="mono">LIVE CATALOGUE · {items.length} ITEMS</span></div>{notice&&<div className="notice" role="status">{notice}<button onClick={()=>N("")}>×</button></div>}{loading?<p className="loading">Loading database…</p>:null}
- {tab==="Equipment"&&<><div className="tools"><input placeholder="Search equipment…" value={search} onChange={e=>Q(e.target.value)}/><select value={category} onChange={e=>C(e.target.value)}><option>All</option>{["Boards","Sensors","Instruments","Components"].map(x=><option key={x}>{x}</option>)}</select></div><div className="grid">{visible.map(x=><article className="card" key={x.id}><small className="mono pink">{x.category.toUpperCase()} · {x.id}</small><h2>{x.name}</h2><p>Laboratory equipment available for student projects and experiments.</p><div className="stock"><strong>{x.available_units}</strong><span> / {x.total_units} available</span><b>{x.available_units?"IN STOCK":"CHECKED OUT"}</b></div><button disabled={!x.available_units} onClick={()=>{SI(x.id);S("Request")}}>Request item ↗</button></article>)}</div></>}
- {tab==="Request"&&<form className="form" onSubmit={submit}><h2>Equipment request</h2><label>Student name<input required value={name} onChange={e=>A(e.target.value)}/></label><label>Roll number<input required value={studentRoll} onChange={e=>SR(e.target.value)}/></label><label>Equipment<select required value={item} onChange={e=>SI(e.target.value)}><option value="">Select item</option>{items.map(x=><option key={x.id} value={x.id} disabled={!x.available_units}>{x.name} · {x.available_units} available</option>)}</select></label><label>Quantity (max 2)<select value={qty} onChange={e=>SQ(Number(e.target.value))}><option value={1}>1</option><option value={2}>2</option></select></label><label>Borrow date<input type="date" min={today} value={borrow} onChange={e=>SB(e.target.value)} required/></label><label>Return date<input type="date" min={borrow} max={new Date(Date.parse(borrow+"T00:00:00Z")+7*86400000).toISOString().slice(0,10)} value={due} onChange={e=>SD(e.target.value)} required/></label><button className="primary">Submit request ↗</button></form>}
- {tab==="My Requests"&&<><div className="tools"><input placeholder="Find requests by roll number" value={roll} onChange={e=>L(e.target.value)}/><span className="mono">{mine.length} REQUESTS</span></div><div className="rows">{mine.map(r=><article key={r.id}><div><small className="mono">{r.id}</small><h3>{items.find(x=>x.id===r.equipment_id)?.name||r.equipment_id}</h3><small>{r.student_name} · {r.roll_number} · Qty {r.quantity}</small></div><div>{r.borrow_date} → {r.return_date}</div><b className={"status "+r.status.toLowerCase()}>{r.status}</b><strong>{money(r.fine??r.final_fine??0)}</strong>{r.status==="Pending"&&<button onClick={()=>act("/api/requests/"+r.id+"/cancel")}>Cancel</button>}</article>)}{!mine.length&&<p className="empty">No requests found. Enter your roll number or create a request.</p>}</div></>}
- {tab==="Lab Desk"&&<><div className="stats"><div><small>PENDING</small><strong>{requests.filter(r=>r.status==="Pending").length}</strong></div><div><small>ACTIVE LOANS</small><strong>{requests.filter(r=>r.status==="Approved").length}</strong></div><div><small>OVERDUE</small><strong>{overdue.length}</strong></div><div><small>ACTIVE REQUESTS</small><strong>{active.length}</strong></div></div><div className="deskhead"><h2>Request queue</h2><label className="mono">DEMO TODAY <input type="date" value={today} onChange={e=>{T(e.target.value);act("/api/lab-desk/today","PUT",{date:e.target.value})}}/></label></div><div className="tools">{["All","Pending","Approved","Returned","Rejected","Cancelled"].map(x=><button className={filter===x?"chosen":""} key={x} onClick={()=>F(x)}>{x}</button>)}</div><div className="rows">{requests.filter(r=>filter==="All"||r.status===filter).map(r=><article key={r.id}><div><small className="mono">{r.id}</small><h3>{r.student_name} · {r.roll_number}</h3><small>{items.find(x=>x.id===r.equipment_id)?.name} · Qty {r.quantity}</small></div><div>{r.borrow_date} → {r.return_date}</div><b className={"status "+r.status.toLowerCase()}>{r.status}</b><strong>{money(r.fine??r.final_fine??0)}</strong><div className="actions">{r.status==="Pending"&&<><button onClick={()=>act("/api/lab-desk/"+r.id+"/approve")}>Approve</button><button onClick={()=>act("/api/lab-desk/"+r.id+"/reject")}>Reject</button></>}{r.status==="Approved"&&<button onClick={()=>act("/api/lab-desk/"+r.id+"/return")}>Mark returned</button>}</div></article>)}{!requests.length&&<p className="empty">No requests yet.</p>}</div><p className="hint">Pending requests do not reserve stock. Approval checks available units again. Late returns accrue ₹10 per calendar day.</p></>}
- <footer>LABKIT ／ THE INSTRUMENT INDEX <span>LOCAL SQLITE DEMO · 2026</span></footer><div className="mobile">{["Equipment","Request","My Requests","Lab Desk"].map(t=><button className={tab===t?"active":""} key={t} onClick={()=>S(t)}>{t}</button>)}</div></main>
+
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+
+type Tab = "Equipment" | "Request" | "My Requests" | "Lab Desk";
+type Item = {
+  id: string;
+  name: string;
+  category: string;
+  total_units: number;
+  available_units: number;
+};
+type RequestStatus = "Pending" | "Approved" | "Rejected" | "Returned" | "Cancelled";
+type RequestRecord = {
+  id: string;
+  student_name: string;
+  roll_number: string;
+  equipment_id: string;
+  quantity: number;
+  borrow_date: string;
+  return_date: string;
+  status: RequestStatus;
+  fine?: number;
+  final_fine?: number;
+};
+type DeskPayload = { requests: RequestRecord[]; today: string };
+
+const tabs: Tab[] = ["Equipment", "Request", "My Requests", "Lab Desk"];
+const money = (value: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(value);
+
+function localDate() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+function addDays(date: string, days: number) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+function prettyDate(value: string) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+    .format(new Date(`${value}T00:00:00`));
+}
+function categoryMark(category: string) {
+  if (category === "Boards") return "▦";
+  if (category === "Sensors") return "⌁";
+  if (category === "Instruments") return "◉";
+  return "⌘";
+}
+function categoryDescription(category: string) {
+  if (category === "Boards") return "Programmable boards and development platforms.";
+  if (category === "Sensors") return "Small components that help experiments sense the world.";
+  if (category === "Instruments") return "Bench instruments for careful measurement and testing.";
+  return "Useful components for building and prototyping.";
+}
+function statusClass(status: RequestStatus) {
+  return status.toLowerCase();
+}
+
+export default function Home() {
+  const [tab, setTab] = useState<Tab>("Equipment");
+  const [items, setItems] = useState<Item[]>([]);
+  const [deskRequests, setDeskRequests] = useState<RequestRecord[]>([]);
+  const [myRequests, setMyRequests] = useState<RequestRecord[]>([]);
+  const [today, setToday] = useState(localDate());
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [deskLoading, setDeskLoading] = useState(false);
+  const [busyId, setBusyId] = useState("");
+  const [studentName, setStudentName] = useState("");
+  const [studentRoll, setStudentRoll] = useState("");
+  const [selectedItem, setSelectedItem] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [borrowDate, setBorrowDate] = useState("");
+  const [returnDate, setReturnDate] = useState("");
+  const [lookupRoll, setLookupRoll] = useState("");
+  const [lookedUp, setLookedUp] = useState(false);
+  const [deskFilter, setDeskFilter] = useState("All");
+
+  const selected = items.find((item) => item.id === selectedItem);
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(items.map((item) => item.category))).sort()],
+    [items],
+  );
+  const availableCount = items.reduce((total, item) => total + item.available_units, 0);
+  const totalCount = items.reduce((total, item) => total + item.total_units, 0);
+  const filteredItems = items.filter((item) => {
+    const matchesSearch =
+      item.name.toLowerCase().includes(search.toLowerCase()) ||
+      item.id.toLowerCase().includes(search.toLowerCase());
+    const matchesCategory = category === "All" || item.category === category;
+    const matchesAvailability = !availableOnly || item.available_units > 0;
+    return matchesSearch && matchesCategory && matchesAvailability;
+  });
+  const pendingCount = deskRequests.filter((request) => request.status === "Pending").length;
+  const activeLoans = deskRequests.filter((request) => request.status === "Approved").length;
+  const overdueCount = deskRequests.filter(
+    (request) => request.status === "Approved" && request.return_date < today,
+  ).length;
+
+  useEffect(() => {
+    if (!borrowDate) setBorrowDate(today);
+    if (!returnDate) setReturnDate(addDays(today, 3));
+  }, [today, borrowDate, returnDate]);
+
+  useEffect(() => {
+    async function initialise() {
+      try {
+        const [equipmentResponse, healthResponse] = await Promise.all([
+          fetch("/api/equipment", { cache: "no-store" }),
+          fetch("/api/health", { cache: "no-store" }),
+        ]);
+        if (!equipmentResponse.ok) throw new Error("The equipment catalogue could not be loaded.");
+        const equipment = (await equipmentResponse.json()) as Item[];
+        setItems(equipment);
+        if (healthResponse.ok) {
+          const health = (await healthResponse.json()) as { today?: string };
+          if (health.today) setToday(health.today);
+        }
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Unable to connect to LabKit.");
+      } finally {
+        setLoading(false);
+      }
+    }
+    void initialise();
+  }, []);
+
+  useEffect(() => {
+    if (tab !== "Lab Desk") return;
+    let cancelled = false;
+    async function fetchDesk() {
+      setDeskLoading(true);
+      try {
+        const response = await fetch("/api/lab-desk/requests", { cache: "no-store" });
+        const data = (await response.json()) as DeskPayload & { error?: string };
+        if (!response.ok) throw new Error(data.error || "The lab desk could not be loaded.");
+        if (!cancelled) {
+          setDeskRequests(data.requests || []);
+          if (data.today) setToday(data.today);
+        }
+      } catch (error) {
+        if (!cancelled) setNotice(error instanceof Error ? error.message : "Unable to load the queue.");
+      } finally {
+        if (!cancelled) setDeskLoading(false);
+      }
+    }
+    void fetchDesk();
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
+  async function refreshEquipment() {
+    const response = await fetch("/api/equipment", { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not refresh equipment stock.");
+    setItems((await response.json()) as Item[]);
+  }
+
+  async function refreshDesk() {
+    const response = await fetch("/api/lab-desk/requests", { cache: "no-store" });
+    const data = (await response.json()) as DeskPayload & { error?: string };
+    if (!response.ok) throw new Error(data.error || "Could not refresh the request queue.");
+    setDeskRequests(data.requests || []);
+    if (data.today) setToday(data.today);
+  }
+
+  async function fetchMyRequests(roll: string) {
+    const response = await fetch(`/api/requests?roll=${encodeURIComponent(roll.trim())}`, {
+      cache: "no-store",
+    });
+    const data = (await response.json()) as RequestRecord[] & { error?: string };
+    if (!response.ok) throw new Error((data as { error?: string }).error || "Could not find requests.");
+    setMyRequests(data as RequestRecord[]);
+    setLookedUp(true);
+  }
+
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const roll = studentRoll.trim();
+    if (!studentName.trim() || !roll || !selectedItem || !borrowDate || !returnDate) {
+      setNotice("Please complete each field before submitting.");
+      return;
+    }
+    const duration =
+      (Date.parse(`${returnDate}T00:00:00Z`) - Date.parse(`${borrowDate}T00:00:00Z`)) /
+      86_400_000;
+    if (borrowDate < today) {
+      setNotice("The borrow date cannot be in the past.");
+      return;
+    }
+    if (duration < 0 || duration > 7) {
+      setNotice("Choose a return date between the borrow date and 7 days later.");
+      return;
+    }
+    try {
+      const response = await fetch("/api/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentName: studentName.trim(),
+          rollNumber: roll,
+          equipmentId: selectedItem,
+          quantity,
+          borrowDate,
+          returnDate,
+        }),
+      });
+      const data = (await response.json()) as { error?: string; message?: string };
+      if (!response.ok) throw new Error(data.error || "Your request could not be submitted.");
+      setNotice(data.message || "Your request has been submitted.");
+      setLookupRoll(roll);
+      setStudentName("");
+      setStudentRoll("");
+      setSelectedItem("");
+      setQuantity(1);
+      await fetchMyRequests(roll);
+      setTab("My Requests");
+      await refreshEquipment();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Request failed. Please retry.");
+    }
+  }
+
+  async function runAction(url: string, id = "") {
+    setBusyId(id || url);
+    try {
+      const response = await fetch(url, { method: "POST" });
+      const data = (await response.json()) as { error?: string; message?: string; status?: string };
+      if (!response.ok) throw new Error(data.error || "That action could not be completed.");
+      setNotice(data.message || (data.status ? `Request marked ${data.status.toLowerCase()}.` : "Changes saved."));
+      await Promise.all([refreshEquipment(), refreshDesk()]);
+      if (lookupRoll) await fetchMyRequests(lookupRoll);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Action failed. Please retry.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function lookupRequests(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lookupRoll.trim()) {
+      setNotice("Enter your roll number to look up your requests.");
+      return;
+    }
+    try {
+      await fetchMyRequests(lookupRoll);
+    } catch (error) {
+      setMyRequests([]);
+      setLookedUp(true);
+      setNotice(error instanceof Error ? error.message : "Lookup failed.");
+    }
+  }
+
+  async function changeDemoDate(value: string) {
+    setToday(value);
+    try {
+      const response = await fetch("/api/lab-desk/today", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: value }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Could not update the demo date.");
+      setNotice("Demo date updated. Overdue fees have been recalculated.");
+      await refreshDesk();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Date update failed.");
+    }
+  }
+
+  function goToRequest(itemId = "") {
+    if (itemId) setSelectedItem(itemId);
+    setTab("Request");
+  }
+
+  return (
+    <main className="app-shell">
+      <div className="ambient ambient-one" aria-hidden="true" />
+      <div className="ambient ambient-two" aria-hidden="true" />
+
+      <header className="topbar">
+        <button className="brand" onClick={() => setTab("Equipment")} aria-label="LabKit home">
+          <span className="brand-mark">L<span>K</span></span>
+          <span className="brand-copy">
+            <strong>labkit<span>.</span></strong>
+            <small>THE INSTRUMENT INDEX</small>
+          </span>
+        </button>
+
+        <nav className="desktop-nav" aria-label="Main navigation">
+          {tabs.map((name, index) => (
+            <button
+              key={name}
+              className={tab === name ? "nav-link active" : "nav-link"}
+              onClick={() => setTab(name)}
+            >
+              <span className="nav-index">0{index + 1}</span>
+              {name}
+            </button>
+          ))}
+        </nav>
+
+        <div className="system-status">
+          <span className="status-pulse" />
+          <span>LAB SYSTEM</span>
+          <b>ONLINE</b>
+        </div>
+      </header>
+
+      <section className="hero">
+        <div className="hero-copy">
+          <div className="eyebrow"><span className="eyebrow-line" /> STUDENT LABORATORY / EQUIPMENT LENDING</div>
+          <h1>
+            {tab === "Equipment" && <>Make room for<br /><em>what if.</em></>}
+            {tab === "Request" && <>Your next idea<br /><em>starts here.</em></>}
+            {tab === "My Requests" && <>Everything you<br /><em>have in motion.</em></>}
+            {tab === "Lab Desk" && <>Keep the lab<br /><em>moving.</em></>}
+          </h1>
+          <p>
+            {tab === "Equipment" && "A considered collection of tools, components and instruments for curious minds."}
+            {tab === "Request" && "Choose what you need. We’ll keep track of the details from here."}
+            {tab === "My Requests" && "A clear view of your equipment requests, active loans and returns."}
+            {tab === "Lab Desk" && "Review requests, protect shared stock and keep every hand-off organised."}
+          </p>
+          <div className="hero-actions">
+            {tab === "Equipment" && <button className="button-primary" onClick={() => goToRequest()}>Make a request <span>↗</span></button>}
+            {tab !== "Equipment" && <button className="button-primary" onClick={() => setTab("Equipment")}>Browse equipment <span>↗</span></button>}
+            <span className="hero-note"><span className="mini-spark">✳</span> BUILT FOR BETTER EXPERIMENTS</span>
+          </div>
+        </div>
+
+        <div className="hero-art" aria-label="Abstract laboratory instrument illustration">
+          <div className="art-orbit orbit-a" />
+          <div className="art-orbit orbit-b" />
+          <div className="art-cross cross-one" />
+          <div className="art-cross cross-two" />
+          <div className="instrument-card">
+            <div className="instrument-top"><span>LK / FIELD NOTE</span><span>NO. 026</span></div>
+            <div className="instrument-body">
+              <div className="instrument-dial"><i /><b /><span /></div>
+              <div className="instrument-lines"><i /><i /><i /><i /></div>
+            </div>
+            <div className="instrument-bottom"><span>PRECISION / CURIOSITY</span><b>01—04</b></div>
+          </div>
+          <span className="art-caption caption-one">FIG. 01 <b>TOOLS FOR THINKING</b></span>
+          <span className="art-caption caption-two">EST. FOR DISCOVERY</span>
+          <div className="art-dot dot-one" /><div className="art-dot dot-two" />
+        </div>
+      </section>
+
+      <section className="metrics-strip" aria-label="Catalogue summary">
+        <div className="metric">
+          <span className="metric-icon">▦</span>
+          <div><small>IN THE CATALOGUE</small><strong>{items.length.toString().padStart(2, "0")} <span>items</span></strong></div>
+        </div>
+        <div className="metric">
+          <span className="metric-icon blue">◉</span>
+          <div><small>READY TO BORROW</small><strong>{availableCount.toString().padStart(2, "0")} <span>units</span></strong></div>
+        </div>
+        <div className="metric metric-last">
+          <span className="metric-icon pale">⌁</span>
+          <div><small>SHARED STOCK</small><strong>{totalCount.toString().padStart(2, "0")} <span>total units</span></strong></div>
+        </div>
+        <div className="metric-date"><span>YOUR LAB / YOUR NEXT IDEA</span><b>{today || localDate()}</b></div>
+      </section>
+
+      {notice && (
+        <div className="toast" role="status">
+          <span className="toast-mark">✓</span>
+          <span>{notice}</span>
+          <button onClick={() => setNotice("")} aria-label="Dismiss message">×</button>
+        </div>
+      )}
+
+      <div className="section-heading">
+        <div>
+          <span className="section-kicker">0{tabs.indexOf(tab) + 1} / 04 — {tab.toUpperCase()}</span>
+          <h2>
+            {tab === "Equipment" && "Find your instrument."}
+            {tab === "Request" && "A few details, then done."}
+            {tab === "My Requests" && "Your request history."}
+            {tab === "Lab Desk" && "The request desk."}
+          </h2>
+        </div>
+        <span className="section-side-note">LABKIT <i>·</i> EDITION 01</span>
+      </div>
+
+      {tab === "Equipment" && (
+        <section className="catalogue-section">
+          <div className="catalogue-tools">
+            <label className="search-box">
+              <span>⌕</span>
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search instruments, boards, sensors..."
+                aria-label="Search equipment"
+              />
+              <kbd>⌘ K</kbd>
+            </label>
+            <label className="available-toggle">
+              <input
+                type="checkbox"
+                checked={availableOnly}
+                onChange={(event) => setAvailableOnly(event.target.checked)}
+              />
+              <span className="toggle-track"><i /></span>
+              Available only
+            </label>
+          </div>
+
+          <div className="category-row" aria-label="Filter by category">
+            {categories.map((name) => (
+              <button key={name} className={category === name ? "category-chip selected" : "category-chip"} onClick={() => setCategory(name)}>
+                {name === "All" ? "Everything" : name}
+                {name === "All" && <span>{items.length}</span>}
+              </button>
+            ))}
+            <span className="results-count">{filteredItems.length} RESULTS</span>
+          </div>
+
+          {loading ? (
+            <div className="catalogue-grid">
+              {[0, 1, 2, 3, 4, 5].map((value) => <div className="skeleton-card" key={value} />)}
+            </div>
+          ) : filteredItems.length ? (
+            <div className="catalogue-grid">
+              {filteredItems.map((item, index) => (
+                <article className="equipment-card" style={{ "--card-index": index } as React.CSSProperties} key={item.id}>
+                  <div className="card-topline">
+                    <span className="item-category">{item.category}</span>
+                    <span className="item-id">{item.id}</span>
+                  </div>
+                  <div className={`item-illustration illustration-${item.category.toLowerCase()}`} aria-hidden="true">
+                    <span>{categoryMark(item.category)}</span>
+                    <i className="illustration-ring ring-one" />
+                    <i className="illustration-ring ring-two" />
+                    <b className="illustration-cross">+</b>
+                  </div>
+                  <div className="item-copy">
+                    <h3>{item.name}</h3>
+                    <p>{categoryDescription(item.category)}</p>
+                  </div>
+                  <div className="stock-row">
+                    <div className="stock-copy">
+                      <strong>{item.available_units.toString().padStart(2, "0")}</strong>
+                      <span>of {item.total_units} available</span>
+                    </div>
+                    <span className={item.available_units > 0 ? "stock-state in-stock" : "stock-state out-stock"}>
+                      <i /> {item.available_units > 0 ? "AVAILABLE" : "OUT OF STOCK"}
+                    </span>
+                  </div>
+                  <div className="stock-meter"><i style={{ width: `${item.total_units ? (item.available_units / item.total_units) * 100 : 0}%` }} /></div>
+                  <button className="card-action" disabled={item.available_units <= 0} onClick={() => goToRequest(item.id)}>
+                    {item.available_units > 0 ? "Request this item" : "Currently unavailable"} <span>↗</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state">
+              <span className="empty-symbol">⌕</span>
+              <h3>No instruments found</h3>
+              <p>Try another search or clear the selected category and availability filters.</p>
+              <button className="text-button" onClick={() => { setSearch(""); setCategory("All"); setAvailableOnly(false); }}>Clear filters ↗</button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "Request" && (
+        <section className="request-layout">
+          <aside className="request-aside">
+            <span className="aside-index">REQUEST NOTE / 01</span>
+            <h3>Borrow well.<br /><em>Build something.</em></h3>
+            <p>Requests are reviewed by the lab desk. Approved loans reduce the available stock count until the item is returned.</p>
+            <div className="aside-rule" />
+            <div className="aside-tip"><span>✳</span><div><b>GOOD TO KNOW</b><small>You can borrow up to 2 units per request, for a maximum of 7 days.</small></div></div>
+            <button className="back-link" onClick={() => setTab("Equipment")}>← Back to catalogue</button>
+          </aside>
+
+          <form className="request-form" onSubmit={submitRequest}>
+            <div className="form-heading"><div><span>THE DETAILS</span><h3>Equipment request</h3></div><b>LK / FORM 01</b></div>
+            <div className="form-grid">
+              <label className="field full">
+                <span>Student name <b>*</b></span>
+                <input value={studentName} onChange={(event) => setStudentName(event.target.value)} placeholder="e.g. Aanya Sharma" maxLength={100} required />
+              </label>
+              <label className="field full">
+                <span>Roll number <b>*</b></span>
+                <input value={studentRoll} onChange={(event) => setStudentRoll(event.target.value)} placeholder="Enter your roll number" maxLength={40} required />
+              </label>
+              <label className="field full">
+                <span>Equipment <b>*</b></span>
+                <select value={selectedItem} onChange={(event) => setSelectedItem(event.target.value)} required>
+                  <option value="">Choose from the catalogue</option>
+                  {items.map((item) => <option key={item.id} value={item.id} disabled={item.available_units <= 0}>{item.name} — {item.available_units} available</option>)}
+                </select>
+                {selected && <small className="field-hint">{selected.category} / {selected.id} · {selected.available_units} available now</small>}
+              </label>
+              <label className="field">
+                <span>Quantity <b>*</b></span>
+                <select value={quantity} onChange={(event) => setQuantity(Number(event.target.value))}>
+                  <option value={1}>01 unit</option>
+                  <option value={2}>02 units</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Borrow date <b>*</b></span>
+                <input type="date" min={today} value={borrowDate} onChange={(event) => { setBorrowDate(event.target.value); if (returnDate < event.target.value) setReturnDate(event.target.value); }} required />
+              </label>
+              <label className="field full">
+                <span>Return by <b>*</b></span>
+                <input type="date" min={borrowDate || today} max={borrowDate ? addDays(borrowDate, 7) : addDays(today, 7)} value={returnDate} onChange={(event) => setReturnDate(event.target.value)} required />
+                <small className="field-hint">Return date must be within 7 days of the borrow date.</small>
+              </label>
+            </div>
+            <div className="form-footer">
+              <span><i /> REQUIRED FIELDS</span>
+              <button className="button-primary" type="submit">Send request <span>↗</span></button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {tab === "My Requests" && (
+        <section className="my-requests-section">
+          <form className="lookup-panel" onSubmit={lookupRequests}>
+            <div><span>STUDENT LOOKUP</span><h3>Find your requests.</h3><p>Enter the roll number used when you submitted a request.</p></div>
+            <div className="lookup-input-wrap">
+              <input value={lookupRoll} onChange={(event) => { setLookupRoll(event.target.value); setLookedUp(false); }} placeholder="Your roll number" aria-label="Your roll number" required />
+              <button className="button-primary" type="submit">Look up <span>↗</span></button>
+            </div>
+          </form>
+
+          {lookedUp && (
+            <div className="request-results">
+              <div className="results-heading"><div><span>RECORDS / {myRequests.length.toString().padStart(2, "0")}</span><h3>Requests for {lookupRoll}</h3></div><span>PRIVATE LOOKUP VIEW</span></div>
+              {myRequests.length ? myRequests.map((request) => (
+                <article className="request-row" key={request.id}>
+                  <div className="request-row-main">
+                    <span className="request-id">{request.id}</span>
+                    <h4>{items.find((item) => item.id === request.equipment_id)?.name || request.equipment_id}</h4>
+                    <small>{request.student_name} · Qty {request.quantity}</small>
+                  </div>
+                  <div className="request-dates"><span>COLLECT</span><b>{prettyDate(request.borrow_date)}</b><i>→</i><span>RETURN BY</span><b>{prettyDate(request.return_date)}</b></div>
+                  <span className={`request-status ${statusClass(request.status)}`}>{request.status}</span>
+                  <div className="fine-cell"><small>FINAL / CURRENT FINE</small><b>{money(request.fine ?? request.final_fine ?? 0)}</b></div>
+                  {request.status === "Pending" && (
+                    <button className="subtle-action" disabled={busyId === request.id} onClick={() => runAction(`/api/requests/${request.id}/cancel`, request.id)}>
+                      {busyId === request.id ? "Cancelling…" : "Cancel request"}
+                    </button>
+                  )}
+                </article>
+              )) : (
+                <div className="empty-state compact"><span className="empty-symbol">⌁</span><h3>No requests yet</h3><p>There are no requests recorded for that roll number.</p><button className="text-button" onClick={() => setTab("Equipment")}>Browse equipment ↗</button></div>
+              )}
+            </div>
+          )}
+          {!lookedUp && <div className="lookup-empty"><span className="lookup-empty-mark">01 /</span><p>Your requests will appear here after you look them up.</p></div>}
+        </section>
+      )}
+
+      {tab === "Lab Desk" && (
+        <section className="desk-section">
+          <div className="desk-overview">
+            <div className="desk-stat"><span>WAITING FOR REVIEW</span><strong>{pendingCount.toString().padStart(2, "0")}</strong><i className="stat-line pink-line" /></div>
+            <div className="desk-stat"><span>ACTIVE LOANS</span><strong>{activeLoans.toString().padStart(2, "0")}</strong><i className="stat-line blue-line" /></div>
+            <div className="desk-stat"><span>OVERDUE TODAY</span><strong>{overdueCount.toString().padStart(2, "0")}</strong><i className="stat-line coral-line" /></div>
+            <div className="desk-date-card"><label htmlFor="demo-date">DEMO DATE / SIMULATOR</label><input id="demo-date" type="date" value={today} onChange={(event) => void changeDemoDate(event.target.value)} /><small>Used to calculate late fees</small></div>
+          </div>
+
+          <div className="desk-heading">
+            <div><span>OPERATIONS / 01</span><h3>Request queue</h3></div>
+            <span className="queue-total">{deskRequests.length.toString().padStart(2, "0")} TOTAL RECORDS</span>
+          </div>
+          <div className="desk-filters">
+            {["All", "Pending", "Approved", "Returned", "Rejected", "Cancelled"].map((value) => (
+              <button key={value} className={deskFilter === value ? "desk-filter active" : "desk-filter"} onClick={() => setDeskFilter(value)}>{value}</button>
+            ))}
+            <button className="refresh-button" onClick={() => { setDeskLoading(true); void refreshDesk().catch((error) => setNotice(error instanceof Error ? error.message : "Refresh failed.")).finally(() => setDeskLoading(false)); }}>↻ Refresh</button>
+          </div>
+
+          {deskLoading ? <div className="desk-loading">Refreshing request queue…</div> : (
+            <div className="desk-list">
+              {deskRequests.filter((request) => deskFilter === "All" || request.status === deskFilter).map((request) => {
+                const isOverdue = request.status === "Approved" && request.return_date < today;
+                return (
+                  <article className="desk-row" key={request.id}>
+                    <div className="desk-person"><span className="request-id">{request.id}</span><h4>{request.student_name}</h4><small>{request.roll_number}</small></div>
+                    <div className="desk-item"><b>{items.find((item) => item.id === request.equipment_id)?.name || request.equipment_id}</b><small>Quantity / {request.quantity}</small></div>
+                    <div className="desk-period"><small>{prettyDate(request.borrow_date)}</small><i>→</i><small>{prettyDate(request.return_date)}</small>{isOverdue && <em>OVERDUE</em>}</div>
+                    <span className={`request-status ${statusClass(request.status)}`}>{request.status}</span>
+                    <div className="desk-fine"><small>FINE</small><b>{money(request.fine ?? request.final_fine ?? 0)}</b></div>
+                    <div className="desk-actions">
+                      {request.status === "Pending" && <>
+                        <button className="approve-button" disabled={busyId === request.id} onClick={() => runAction(`/api/lab-desk/${request.id}/approve`, request.id)}>Approve</button>
+                        <button className="reject-button" disabled={busyId === request.id} onClick={() => runAction(`/api/lab-desk/${request.id}/reject`, request.id)}>Reject</button>
+                      </>}
+                      {request.status === "Approved" && <button className="return-button" disabled={busyId === request.id} onClick={() => runAction(`/api/lab-desk/${request.id}/return`, request.id)}>Mark returned</button>}
+                      {busyId === request.id && <small>Saving…</small>}
+                    </div>
+                  </article>
+                );
+              })}
+              {!deskRequests.length && <div className="empty-state compact"><span className="empty-symbol">⌁</span><h3>The queue is clear</h3><p>New student requests will show up here.</p></div>}
+              {!!deskRequests.length && !deskRequests.some((request) => deskFilter === "All" || request.status === deskFilter) && <div className="empty-state compact"><h3>Nothing in this view</h3><p>Try another status filter.</p></div>}
+            </div>
+          )}
+          <p className="desk-footnote"><span>✳</span> Pending requests do not reserve stock. Approval checks live availability again. Late returns accrue ₹10 per calendar day.</p>
+        </section>
+      )}
+
+      <footer className="footer">
+        <div className="footer-brand"><b>labkit<span>.</span></b><small>THE INSTRUMENT INDEX</small></div>
+        <span>MADE FOR THE NEXT BIG IDEA.</span>
+        <span>LOCAL DATABASE / DEMO BUILD</span>
+      </footer>
+
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        {tabs.map((name, index) => (
+          <button key={name} className={tab === name ? "mobile-link active" : "mobile-link"} onClick={() => setTab(name)}>
+            <span>{["▦", "＋", "≡", "⌘"][index]}</span><small>{name}</small>
+          </button>
+        ))}
+      </nav>
+    </main>
+  );
 }
