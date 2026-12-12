@@ -90,9 +90,12 @@ export default function Home() {
   const selected = items.find((item) => item.id === selectedItem);
   const heroFeaturedIndex = Math.max(0, items.findIndex((item) => item.id === heroSelectedId));
   const heroFeatured = items[heroFeaturedIndex] ?? items[0];
-  const heroVisibleItems = items
-    .map((item, index) => ({ item, index, offset: index - heroFeaturedIndex }))
-    .filter(({ offset }) => Math.abs(offset) <= 2);
+  const heroVisibleItems = items.length
+    ? [-2, -1, 0, 1, 2].map((offset) => {
+        const index = (heroFeaturedIndex + offset + items.length) % items.length;
+        return { item: items[index], index, offset };
+      })
+    : [];
   const categories = useMemo(
     () => ["All", ...Array.from(new Set(items.map((item) => item.category))).sort()],
     [items],
