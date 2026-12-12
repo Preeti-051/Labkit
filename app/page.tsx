@@ -65,6 +65,7 @@ function statusClass(status: RequestStatus) {
 
 export default function Home() {
   const [tab, setTab] = useState<Tab>("Equipment");
+  const [heroSelectedId, setHeroSelectedId] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [deskRequests, setDeskRequests] = useState<RequestRecord[]>([]);
   const [myRequests, setMyRequests] = useState<RequestRecord[]>([]);
@@ -87,6 +88,11 @@ export default function Home() {
   const [deskFilter, setDeskFilter] = useState("All");
 
   const selected = items.find((item) => item.id === selectedItem);
+  const heroFeaturedIndex = Math.max(0, items.findIndex((item) => item.id === heroSelectedId));
+  const heroFeatured = items[heroFeaturedIndex] ?? items[0];
+  const heroVisibleItems = items
+    .map((item, index) => ({ item, index, offset: index - heroFeaturedIndex }))
+    .filter(({ offset }) => Math.abs(offset) <= 2);
   const categories = useMemo(
     () => ["All", ...Array.from(new Set(items.map((item) => item.category))).sort()],
     [items],
@@ -122,6 +128,11 @@ export default function Home() {
         if (!equipmentResponse.ok) throw new Error("The equipment catalogue could not be loaded.");
         const equipment = (await equipmentResponse.json()) as Item[];
         setItems(equipment);
+        setHeroSelectedId((current) =>
+          current && equipment.some((item) => item.id === current)
+            ? current
+            : (equipment.find((item) => item.name === "Digital Multimeter")?.id ?? equipment[0]?.id ?? ""),
+        );
         if (healthResponse.ok) {
           const health = (await healthResponse.json()) as { today?: string };
           if (health.today) setToday(health.today);
@@ -134,6 +145,48 @@ export default function Home() {
     }
     void initialise();
   }, []);
+
+  useEffect(() => {
+    const heroElement = document.querySelector<HTMLElement>(".hero");
+    if (!heroElement || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame = 0;
+    const updateScrollScene = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const bounds = heroElement.getBoundingClientRect();
+        const span = Math.max(1, window.innerHeight + bounds.height);
+        const progress = Math.min(1, Math.max(0, (window.innerHeight - bounds.top) / span));
+        heroElement.style.setProperty("--scene-progress", progress.toFixed(3));
+      });
+    };
+    const updatePointerScene = (event: PointerEvent) => {
+      if (event.pointerType === "touch" || window.matchMedia("(hover: none)").matches) return;
+      const bounds = heroElement.getBoundingClientRect();
+      const x = ((event.clientX - bounds.left) / Math.max(1, bounds.width) - 0.5) * 2;
+      const y = ((event.clientY - bounds.top) / Math.max(1, bounds.height) - 0.5) * 2;
+      heroElement.style.setProperty("--pointer-x", Math.max(-1, Math.min(1, x)).toFixed(3));
+      heroElement.style.setProperty("--pointer-y", Math.max(-1, Math.min(1, y)).toFixed(3));
+    };
+    const resetPointerScene = () => {
+      heroElement.style.setProperty("--pointer-x", "0");
+      heroElement.style.setProperty("--pointer-y", "0");
+    };
+
+    window.addEventListener("scroll", updateScrollScene, { passive: true });
+    window.addEventListener("resize", updateScrollScene);
+    heroElement.addEventListener("pointermove", updatePointerScene);
+    heroElement.addEventListener("pointerleave", resetPointerScene);
+    updateScrollScene();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateScrollScene);
+      window.removeEventListener("resize", updateScrollScene);
+      heroElement.removeEventListener("pointermove", updatePointerScene);
+      heroElement.removeEventListener("pointerleave", resetPointerScene);
+    };
+  }, [tab]);
 
   useEffect(() => {
     if (tab !== "Lab Desk") return;
@@ -340,22 +393,64 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="hero-art" aria-label="Abstract laboratory instrument illustration">
-          <div className="art-orbit orbit-a" />
-          <div className="art-orbit orbit-b" />
-          <div className="art-cross cross-one" />
-          <div className="art-cross cross-two" />
-          <div className="instrument-card">
-            <div className="instrument-top"><span>LK / FIELD NOTE</span><span>NO. 026</span></div>
-            <div className="instrument-body">
-              <div className="instrument-dial"><i /><b /><span /></div>
-              <div className="instrument-lines"><i /><i /><i /><i /></div>
-            </div>
-            <div className="instrument-bottom"><span>PRECISION / CURIOSITY</span><b>01—04</b></div>
+        <div className="hero-art" aria-label="Interactive three-dimensional equipment shelf">
+          <div className="scene-hud">
+            <span><i /> LIVE INVENTORY / FIELD OBJECTS</span>
+            <span>01—{String(items.length || 12).padStart(2, "0")}</span>
           </div>
-          <span className="art-caption caption-one">FIG. 01 <b>TOOLS FOR THINKING</b></span>
-          <span className="art-caption caption-two">EST. FOR DISCOVERY</span>
-          <div className="art-dot dot-one" /><div className="art-dot dot-two" />
+          <div className="scene-orbit scene-orbit-one" />
+          <div className="scene-orbit scene-orbit-two" />
+          <div className="scene-cross scene-cross-one">+</div>
+          <div className="scene-cross scene-cross-two">+</div>
+          <div className="shelf-stage">
+            <div className="shelf-platform" />
+            <div className="shelf-platform-edge" />
+            {heroVisibleItems.map(({ item, index, offset }) => (
+              <button
+                type="button"
+                key={item.id}
+                className={offset === 0 ? "shelf-specimen active" : "shelf-specimen"}
+                style={{
+                  "--slot-offset": offset,
+                  "--slot-depth": `${Math.abs(offset) * -48}px`,
+                  "--slot-scale": 1 - Math.abs(offset) * 0.12,
+                  "--slot-opacity": 1 - Math.abs(offset) * 0.13,
+                } as React.CSSProperties}
+                onClick={() => setHeroSelectedId(item.id)}
+                aria-pressed={offset === 0}
+                aria-label={`Feature ${item.name}`}
+              >
+                <span className="specimen-index">LK / {String(index + 1).padStart(2, "0")}</span>
+                <span className={`specimen-art illustration-${item.category.toLowerCase()}`}>
+                  <i className="specimen-orbit specimen-orbit-a" />
+                  <i className="specimen-orbit specimen-orbit-b" />
+                  <b>{categoryMark(item.category)}</b>
+                  <em>LABKIT</em>
+                </span>
+                <span className="specimen-meta">
+                  <strong>{item.name}</strong>
+                  <small>{item.category.toUpperCase()} / {item.available_units.toString().padStart(2, "0")} READY</small>
+                </span>
+                <span className="specimen-side-label">INSTRUMENT INDEX</span>
+              </button>
+            ))}
+          </div>
+          <div className="scene-caption">
+            <div>
+              <span>SELECTED OBJECT / {heroFeatured ? heroFeatured.id : "—"}</span>
+              <strong>{heroFeatured?.name ?? "Explore the collection"}</strong>
+            </div>
+            <div className="scene-controls">
+              <button type="button" aria-label="Previous equipment" onClick={() => {
+                if (items.length) setHeroSelectedId(items[(heroFeaturedIndex - 1 + items.length) % items.length].id);
+              }}>←</button>
+              <button type="button" aria-label="Next equipment" onClick={() => {
+                if (items.length) setHeroSelectedId(items[(heroFeaturedIndex + 1) % items.length].id);
+              }}>→</button>
+              <button type="button" className="scene-request" disabled={!heroFeatured || heroFeatured.available_units <= 0} onClick={() => heroFeatured && goToRequest(heroFeatured.id)}>REQUEST ↗</button>
+            </div>
+          </div>
+          <span className="scene-vertical-note">ROTATE / SELECT / BORROW</span>
         </div>
       </section>
 
